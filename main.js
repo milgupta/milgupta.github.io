@@ -780,7 +780,7 @@
     },
     (e) => {
       if (!current || dialog.open || fl < 1) return null;
-      if (e.target.closest && e.target.closest('.card,a,button,p,h2,#portrait')) return null;
+      if (e.target.closest && e.target.closest('.card,a,button,p,h2,#portrait,#airshow')) return null;
       return { x: e.clientX / pageUnit, y: e.clientY / pageUnit };
     }, null);
 
@@ -842,6 +842,7 @@
     if (dialog.open) dialog.close();
     document.body.classList.toggle('instant', !!instant);
     current = name;
+    if (name === 'projects') airX = null;
     for (const [n, el] of Object.entries(views)) el.hidden = n !== name;
     journey.classList.toggle('dark', name === 'projects');
     journey.hidden = false;
@@ -983,6 +984,67 @@
     b.addEventListener('click', () => openProject(p));
     cards.append(b);
   }
+
+  /* ------------------------------------------------------------------
+     The airshow: a prop plane flies across the Projects sky towing one
+     banner per project. Point at it to slow it down, click a banner to
+     open that project.
+  ------------------------------------------------------------------ */
+  const airshow = document.getElementById('airshow');
+  const flight = airshow.querySelector('.flight');
+  const planeCanvas = flight.querySelector('.plane');
+  const banners = PROJECTS.map((p) => {
+    const b = document.createElement('button');
+    b.className = 'banner';
+    b.type = 'button';
+    b.tabIndex = -1;                       // the cards below are the keyboard route
+    b.textContent = p.name;
+    b.append(Object.assign(document.createElement('small'), { textContent: p.line }));
+    b.addEventListener('click', () => openProject(p));
+    flight.append(b);
+    return b;
+  });
+  function drawPlane(spin) {
+    const c = planeCanvas.getContext('2d');
+    c.clearRect(0, 0, 50, 20);
+    const px = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+    const P = '#f4f3ee', B = '#2746ff', K = '#0b0b0b';
+    px(P, 8, 8, 30, 5); px(P, 5, 9, 3, 3); px(P, 3, 10, 2, 1);          // fuselage and nose
+    px(P, 38, 8, 5, 3); px(P, 43, 8, 4, 2);                             // tail boom
+    px(P, 44, 2, 3, 6); px(P, 42, 4, 2, 4); px(P, 40, 6, 2, 2);         // fin
+    px(P, 41, 9, 8, 1);                                                 // tailplane
+    px(B, 13, 5, 7, 3); px(P, 12, 4, 9, 1); px(P, 12, 5, 1, 3); px(P, 20, 5, 1, 3);  // cockpit
+    px(B, 14, 11, 16, 3); px(K, 14, 10, 16, 1); px(K, 14, 14, 16, 1);   // wing
+    px(B, 24, 9, 12, 1);                                                // stripe
+    px(P, 15, 14, 1, 3); px(P, 13, 17, 5, 2); px(K, 15, 18, 1, 1);      // wheel
+    px(P, 47, 10, 3, 1);                                                // tow hook
+    if (spin) px(P, 2, 3, 1, 15); else { px(P, 2, 8, 1, 5); px(P, 1, 10, 3, 1); }
+  }
+  drawPlane(true);
+  let airX = null, airLast = 0, airSpeed = 70, airSlow = false;
+  airshow.addEventListener('pointerenter', () => { airSlow = true; });
+  airshow.addEventListener('pointerleave', () => { airSlow = false; });
+  airshow.classList.toggle('still', reduced);
+  function fly(now) {
+    requestAnimationFrame(fly);
+    if (reduced || current !== 'projects' || document.hidden) { airLast = 0; return; }
+    const dt = airLast ? Math.min(0.05, (now - airLast) / 1000) : 0;
+    airLast = now;
+    const span = flight.offsetWidth, room = airshow.clientWidth;
+    if (airX === null) airX = room * 0.55;
+    airSpeed += ((airSlow ? 14 : 70) - airSpeed) * Math.min(1, dt * 5);
+    airX -= airSpeed * dt;
+    if (airX < -span - 40) airX = room + 40;          // out one side, back in the other
+    const t = now / 1000;
+    flight.style.transform = `translate3d(${airX.toFixed(1)}px,0,0)`;
+    planeCanvas.style.transform = `translateY(${(Math.sin(t * 2.1) * 4).toFixed(1)}px) rotate(${(Math.sin(t * 2.1 + 1) * 1.5).toFixed(2)}deg)`;
+    drawPlane(Math.floor(now / 45) % 2 === 0);
+    // The banners trail the plane's bob, each a beat behind the last.
+    for (let i = 0; i < banners.length; i++) {
+      banners[i].style.transform = `translateY(${(Math.sin(t * 2.1 - 0.55 * (i + 1)) * 5).toFixed(1)}px) rotate(${(Math.sin(t * 2.6 - 0.55 * i) * 1.2).toFixed(2)}deg)`;
+    }
+  }
+  requestAnimationFrame(fly);
 
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-open]');
