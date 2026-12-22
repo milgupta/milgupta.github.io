@@ -122,45 +122,78 @@ time { white-space:pre; font-variant-numeric:tabular-nums }
   margin:0;
   left:6.6%;
   top:38%;
-  font-weight:700;
-  font-size:calc(28 * var(--u));
+  display:flex;
+  align-items:center;
+  gap:.5em;
+  font-weight:600;
+  font-size:calc(25 * var(--u));
   line-height:1.05;
-  letter-spacing:-.0236em;
+  letter-spacing:-.02em;
   white-space:nowrap;
   color:#090908;
   pointer-events:none;
-  text-shadow:0 0 .15em #fbfaf6, 0 0 .3em #fbfaf6, 0 0 .5em #fbfaf6;
 }
+#subtitle::before {
+  content:"";
+  flex:none;
+  width:.5em;
+  height:.5em;
+  background:var(--blue);
+}
+/* The dock is a tray: the icons sit on paper, not on the picture. */
 #dock {
   position:absolute;
   left:50%;
-  bottom:4.5%;
+  bottom:4.2%;
   transform:translateX(-50%);
   display:flex;
   justify-content:center;
   width:max-content;
-  color:#f9f9f7;
-  font-weight:700;
-  font-size:calc(11.800 * var(--u));
+  padding:calc(9 * var(--u)) calc(10 * var(--u)) calc(7 * var(--u));
+  border:calc(2 * var(--u)) solid var(--ink);
+  border-radius:calc(16 * var(--u));
+  background:var(--paper);
+  box-shadow:calc(4 * var(--u)) calc(4 * var(--u)) 0 var(--ink);
+  color:var(--ink);
+  font-weight:600;
+  font-size:calc(11 * var(--u));
   line-height:1.27;
-  letter-spacing:-.0236em;
-  text-shadow:0 1px 1px black, 1px 0 1px black, -1px 0 1px black, 0 -1px 1px black;
+  letter-spacing:-.01em;
+  counter-reset:key;
 }
 #dock > * {
+  position:relative;
   display:flex;
   flex-direction:column;
   align-items:center;
-  width:calc(63 * var(--u));
-  gap:calc(2 * var(--u));
+  width:calc(64 * var(--u));
+  gap:calc(4 * var(--u));
+  counter-increment:key;
 }
+#dock > *::after {
+  content:counter(key);
+  position:absolute;
+  top:calc(-3 * var(--u));
+  right:calc(4 * var(--u));
+  min-width:1.5em;
+  padding:.1em 0;
+  border-radius:.4em;
+  background:var(--ink);
+  color:var(--paper);
+  font:700 calc(8.5 * var(--u))/1.2 Menlo,Consolas,monospace;
+  text-align:center;
+  opacity:0;
+  transform:translateY(30%);
+  transition:opacity .15s, transform .15s;
+}
+#dock > :is(:hover,:focus-visible)::after { opacity:1; transform:none }
 #dock svg {
-  width:calc(44 * var(--u));
-  opacity:.88;
+  width:calc(42 * var(--u));
   transform-origin:center bottom;
-  transition:transform .16s ease-out, opacity .15s;
-  filter:drop-shadow(0 1px 0 #000);
+  transition:transform .16s ease-out;
 }
-#dock > :is(:hover,:focus-visible) svg { transform:translateY(-5%) scale(1.17); opacity:1 }
+#dock > :is(:hover,:focus-visible) { color:#1639eb }
+#dock > :is(:hover,:focus-visible) svg { transform:translateY(-8%) scale(1.12) }
 #dock > :active svg { transform:scale(.96) }
 
 .chin {
@@ -230,9 +263,10 @@ time { white-space:pre; font-variant-numeric:tabular-nums }
   #computer { width:min(100vw,62.500dvh) }
   .screen { aspect-ratio:2/3 }
   #computer > *, #computer header, #computer #dock { --u:.200cqw }
-  #computer #subtitle { --u:.150cqw; white-space:normal; max-width:90% }
-  #computer #dock { --u:.255cqw; bottom:3.5% }
-  #dock > * { width:calc(58 * var(--u)) }
+  #computer #subtitle { --u:.160cqw; white-space:normal; max-width:60%; align-items:flex-start; line-height:1.15 }
+  #computer #subtitle::before { margin-top:.33em }
+  #computer #dock { --u:.235cqw; bottom:3.5% }
+  #dock > * { width:calc(60 * var(--u)) }
   .status svg { display:none }
 }
 
@@ -352,7 +386,7 @@ time { white-space:pre; font-variant-numeric:tabular-nums }
   border-top:2px dotted #0b0b0b;
 }
 .banner:hover { background:#fff; color:#173dea }
-#cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:22px; max-width:1180px }
+#cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr)); gap:22px; max-width:1180px }
 .card {
   display:flex;
   align-items:center;

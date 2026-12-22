@@ -162,7 +162,7 @@
     const H = Math.round(W * box.height / box.width);
     const N = W * H;
     const hy = Math.round(H * (portrait ? 0.66 : 0.6));
-    const r = Math.round(portrait ? W * 0.26 : H * 0.3);
+    const r = Math.round(portrait ? W * 0.22 : H * 0.3);
     const cx = Math.round(W * (portrait ? 0.56 : 0.755));
     const cy = hy - Math.round(r * 0.42);
     const k = portrait ? W / 300 : H / 344;
@@ -286,10 +286,14 @@
           if (dist < r) { baseBuf[i] = BLUE; continue; }
           if (Math.abs(dist - r * 1.085) < 0.75) { baseBuf[i] = BLUE; continue; }
           const ty = y / hy;
-          let v = 1.02 - 0.3 * Math.pow(ty, 1.7);
+          let v = 1.06 - 0.36 * Math.pow(ty, 2.4);
           const cloud = fbm(x * 0.011 / k + 3.1, y * 0.045 / k + 7.7);
           v -= smooth(0.46, 0.7, cloud) * 0.6 * smooth(0.3, 0.6, ty);
-          if (x < nameRight && y > nameTop && y < nameBottom + 14 * k) v = Math.max(v, 1.02 - smooth(nameBottom, nameBottom + 14 * k, y) * 0.3);
+          // Keep the sky clean behind the name and the line under it.
+          if (y > nameTop) {
+            const p = (1 - smooth(nameBottom + (portrait ? 36 : 24) * k, nameBottom + (portrait ? 54 : 44) * k, y)) * (1 - smooth(nameRight, nameRight + 30 * k, x));
+            if (p > 0) v = Math.max(v, v + (1.03 - v) * p);
+          }
           const glow = dist / r;
           if (glow < 1.5) v += 0.12 * (1.5 - glow);
           baseBuf[i] = v < th ? INK : PAPER;
@@ -304,7 +308,7 @@
     }
 
     // A banner plane, far off. Projects lives on it: the camera flies here.
-    const plane = portrait ? { x: Math.round(W * 0.17), y: Math.round(H * 0.43) } : { x: Math.round(W * 0.52), y: Math.round(H * 0.45) };
+    const plane = portrait ? { x: Math.round(W * 0.12), y: Math.round(H * 0.46) } : { x: Math.round(W * 0.52), y: Math.round(H * 0.45) };
     {
       const dot = (x, y, col) => { const i = y * W + x; baseBuf[i] = col; lock[i] = 1; };
       const { x, y } = plane;
