@@ -173,30 +173,46 @@
   }
 
   /* ------------------------------------------------------------------
-     The desktop scene: a blue sun setting into the Pacific
+     The desktop scene: a blue sun setting into the Pacific.
+     It is kept as two registered layers. `base` is everything far away
+     (sky, sun, sea, headland, the name). `front` is the shoreline you can
+     reach: the bluffs, the palms and the pier. Dragging removes front
+     pixels one at a time and each one becomes a grain of sand.
   ------------------------------------------------------------------ */
+  const computer = document.getElementById('computer');
   const screen = document.getElementById('screen');
   const sceneCanvas = document.getElementById('scene');
   const subtitle = document.getElementById('subtitle');
+  const restoreBtn = document.getElementById('restore');
+  const hint = document.getElementById('hint');
+  const MAX_GRAINS = 30000;
   let S = null;
+  let fl = 0, flTarget = 0;          // flight into the scene, 0 = at the desk
 
   function buildScene() {
     const box = screen.getBoundingClientRect();
-    if (!box.width) return;
+    if (!box.width || document.body.classList.contains('travelling')) return;
     const portrait = box.width < box.height;
     const W = portrait ? 240 : 640;
     const H = Math.round(W * box.height / box.width);
+    const N = W * H;
     const hy = Math.round(H * (portrait ? 0.66 : 0.6));
     const r = Math.round(portrait ? W * 0.26 : H * 0.3);
     const cx = Math.round(W * (portrait ? 0.56 : 0.755));
     const cy = hy - Math.round(r * 0.42);
     const k = portrait ? W / 300 : H / 344;
 
-    // Silhouettes go to a mask: red = ink, green = grey haze, blue = the name.
-    const m = document.createElement('canvas');
-    m.width = W; m.height = H;
-    const c = m.getContext('2d', { willReadFrequently: true });
+    const layer = () => {
+      const cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      return cv.getContext('2d', { willReadFrequently: true });
+    };
+    // Far layer mask: red = ink, green = grey haze, blue = the name.
+    const c = layer();
     c.globalCompositeOperation = 'lighter';
+    // Near layer mask: anything red can be carved away.
+    const f = layer();
+    f.fillStyle = f.strokeStyle = 'rgb(255,0,0)';
 
     // name
     const lines = portrait ? ['Milan', 'Gupta'] : ['Milan Gupta'];
@@ -224,24 +240,25 @@
     c.beginPath(); c.moveTo(0, hy);
     const hl = W * (portrait ? 0.5 : 0.36);
     for (let x = 0; x <= hl; x += 2) {
-      const f = Math.pow(1 - x / hl, 1.25);
-      c.lineTo(x, hy - H * 0.105 * f * (0.75 + 0.5 * vnoise(x * 0.045, 2.5)));
+      const t = Math.pow(1 - x / hl, 1.25);
+      c.lineTo(x, hy - H * 0.105 * t * (0.75 + 0.5 * vnoise(x * 0.045, 2.5)));
     }
     c.lineTo(hl, hy); c.closePath(); c.fill();
 
-    // pier
-    c.fillStyle = c.strokeStyle = 'rgb(255,0,0)';
+    // pier, standing on its pilings
     const px0 = Math.round(W * (portrait ? 0.02 : 0.1)), px1 = Math.round(W * (portrait ? 0.5 : 0.44));
     const deck = hy - Math.round(11 * k);
-    c.fillRect(px0, deck, px1 - px0, Math.max(2, Math.round(2 * k)));
-    for (let x = px0 + 2; x < px1; x += Math.round(9 * k)) c.fillRect(x, deck, 1, hy - deck + 3);
-    for (let x = px0; x < px1; x += Math.round(4 * k)) c.fillRect(x, deck - Math.round(3 * k), 1, Math.round(3 * k));
-    c.fillRect(px0, deck - Math.round(3 * k), px1 - px0, 1);
+    const pileW = Math.max(1, Math.round(1.4 * k));
+    f.fillRect(px0, deck, px1 - px0, Math.max(2, Math.round(2.4 * k)));
+    for (let x = px0 + 2; x < px1; x += Math.round(9 * k)) f.fillRect(x, deck, pileW, hy - deck + 3);
+    for (let x = px0; x < px1; x += Math.round(4 * k)) f.fillRect(x, deck - Math.round(3 * k), 1, Math.round(3 * k));
+    f.fillRect(px0, deck - Math.round(3 * k), px1 - px0, 1);
     const hw = Math.round(13 * k), hh = Math.round(7 * k);
-    c.fillRect(px1 - hw - 2, deck - hh, hw, hh);
-    c.beginPath(); c.moveTo(px1 - hw - 5, deck - hh); c.lineTo(px1 - hw / 2 - 2, deck - hh - Math.round(5 * k)); c.lineTo(px1 + 1, deck - hh); c.fill();
+    f.fillRect(px1 - hw - 2, deck - hh, hw, hh);
+    f.beginPath(); f.moveTo(px1 - hw - 5, deck - hh); f.lineTo(px1 - hw / 2 - 2, deck - hh - Math.round(5 * k)); f.lineTo(px1 + 1, deck - hh); f.fill();
 
     // surfer waiting for a set
+    c.fillStyle = c.strokeStyle = 'rgb(255,0,0)';
     const sx = cx - r * 0.2, sy = hy + (H - hy) * 0.2;
     c.beginPath(); c.ellipse(sx, sy, 12 * k, 1.5 * k, -0.04, 0, 7); c.fill();
     c.beginPath(); c.roundRect(sx - 2.2 * k, sy - 9 * k, 4.4 * k, 9 * k, 2 * k); c.fill();
@@ -260,35 +277,43 @@
 
     // bluffs in the foreground
     const bluff = (x0, x1, top, seed) => {
-      c.beginPath(); c.moveTo(x0, H + 2);
+      f.beginPath(); f.moveTo(x0, H + 2);
       const n = 40;
       for (let i = 0; i <= n; i++) {
         const t = i / n, x = x0 + (x1 - x0) * t;
         const y = H - (H - top) * Math.pow(1 - t, 1.4) * (0.8 + 0.4 * vnoise(i * 0.35, seed));
-        c.lineTo(x, y);
-        if (i % 2 === 0 && t < 0.9) { c.lineTo(x + (x1 > x0 ? 2 : -2) * k, y - (4 + 5 * hash(i, seed)) * k); c.lineTo(x + (x1 > x0 ? 3 : -3) * k, y); }
+        f.lineTo(x, y);
+        if (i % 2 === 0 && t < 0.9) { f.lineTo(x + (x1 > x0 ? 2 : -2) * k, y - (4 + 5 * hash(i, seed)) * k); f.lineTo(x + (x1 > x0 ? 3 : -3) * k, y); }
       }
-      c.lineTo(x1, H + 2); c.closePath(); c.fill();
+      f.lineTo(x1, H + 2); f.closePath(); f.fill();
     };
-    if (portrait) { bluff(0, W * 0.4, H * 0.82, 11); bluff(W, W * 0.6, H * 0.8, 23); }
-    else { bluff(0, W * 0.2, H * 0.83, 11); bluff(W, W * 0.76, H * 0.8, 23); }
+    if (portrait) { bluff(0, W * 0.42, H * 0.8, 11); bluff(W, W * 0.58, H * 0.78, 23); }
+    else { bluff(0, W * 0.27, H * 0.79, 11); bluff(W, W * 0.7, H * 0.74, 23); }
 
-    // palms
+    // palms, rooted all the way down so they stand until they are cut
+    const plant = (bx, by, tx, ty, s, seed) => {
+      palm(f, bx, by, tx, ty, s, seed);
+      f.lineWidth = Math.max(1.6, s * 0.075);
+      f.beginPath(); f.moveTo(bx, by); f.lineTo(bx, H + 2); f.stroke();
+    };
     if (portrait) {
-      palm(c, W * 0.96, H * 0.86, W * 0.87, H * 0.5, W * 0.24, 7);
+      plant(W * 0.96, H * 0.86, W * 0.87, H * 0.5, W * 0.24, 7);
     } else {
-      palm(c, W * 0.925, H * 0.86, W * 0.868, H * 0.27, H * 0.29, 7);
-      palm(c, W * 1.0, H * 0.8, W * 0.972, H * 0.46, H * 0.19, 19);
-      palm(c, W * 0.03, H * 0.86, W * 0.055, H * 0.585, H * 0.13, 31);
+      plant(W * 0.925, H * 0.86, W * 0.868, H * 0.27, H * 0.29, 7);
+      plant(W * 1.0, H * 0.8, W * 0.972, H * 0.46, H * 0.19, 19);
+      plant(W * 0.03, H * 0.86, W * 0.055, H * 0.585, H * 0.13, 31);
     }
 
     const d = c.getImageData(0, 0, W, H).data;
-    const baseBuf = new Uint32Array(W * H);
-    const lock = new Uint8Array(W * H);
+    const fd = f.getImageData(0, 0, W, H).data;
+    const baseBuf = new Uint32Array(N);
+    const lock = new Uint8Array(N);
+    const solid = new Uint8Array(N);
     const seaH = H - hy;
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const i = y * W + x, j = i * 4, th = bayer(x, y);
+        if (fd[j] > 110) solid[i] = 1;
         if (d[j + 2] > 118 || d[j] > 110) { baseBuf[i] = INK; lock[i] = 1; continue; }
         if (d[j + 1] > 110) { baseBuf[i] = 0.46 + 0.2 * (y / hy - 0.8) < th ? INK : PAPER; lock[i] = 1; continue; }
         if (y < hy) {
@@ -313,6 +338,30 @@
       }
     }
 
+    // Shade the near layer: ink, with a lit rim and scrub on the thick parts.
+    const front = new Uint32Array(N);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        if (!solid[i]) continue;
+        const thick = x > 3 && x < W - 4 && solid[i - 3] && solid[i + 3] && (y + 5 >= H || solid[i + 5 * W]);
+        let v = 0;
+        if (thick) {
+          v = 0.3 * smooth(0.5, 0.85, fbm(x * 0.07 / k + 11, y * 0.11 / k + 5));
+          const depth = (y > 1 && !solid[i - 2 * W]) ? 0 : (y > 4 && !solid[i - 5 * W]) ? 1 : 2;
+          if (depth === 0) v = 0.62; else if (depth === 1) v = Math.max(v, 0.3);
+        }
+        front[i] = v > bayer(x, y) ? PAPER : INK;
+      }
+    }
+
+    // What holds the near layer up: the bottom edge and the foot of each piling.
+    const anchors = [];
+    for (let x = 0; x < W; x++) {
+      if (solid[(H - 1) * W + x]) anchors.push((H - 1) * W + x);
+      if (x >= px0 && x <= px1 && solid[(hy + 2) * W + x]) anchors.push((hy + 2) * W + x);
+    }
+
     // sparkles inside the sun
     const stars = [];
     const rr = rng(99);
@@ -325,20 +374,42 @@
     sceneCanvas.width = W; sceneCanvas.height = H;
     const ctx = sceneCanvas.getContext('2d');
     const img = ctx.createImageData(W, H);
-    const buf = new Uint32Array(img.data.buffer);
-    S = { W, H, hy, r, cx, cy, k, base: baseBuf, lock, stars, ctx, img, buf, ptr: null, tick: 0 };
+    S = {
+      W, H, N, hy, r, cx, cy, k, portrait, base: baseBuf, lock, stars, ctx, img,
+      buf: new Uint32Array(img.data.buffer),
+      back: new Uint32Array(N),       // the far layer as it looks right now
+      solid, front, anchors,
+      gone: new Uint8Array(N),        // 0 standing, 1 removed, 2 about to fall
+      seen: new Uint8Array(N), stack: new Int32Array(N),
+      bed: new Uint32Array(N),        // settled sand
+      floor: new Int16Array(W).fill(H),
+      gx: new Float32Array(MAX_GRAINS), gy: new Float32Array(MAX_GRAINS),
+      gu: new Float32Array(MAX_GRAINS), gv: new Float32Array(MAX_GRAINS),
+      gc: new Uint32Array(MAX_GRAINS), count: 0,
+      drops: [], check: false, checked: 0, damaged: false,
+      ptr: null, tick: 0,
+    };
+    // Anything that starts out floating (a stray frond tip) holds itself up.
+    for (const i of loosePixels()) S.anchors.push(i);
+    restoreBtn.hidden = true;
 
     const top = nameBottom / H * 100 + (portrait ? 0.8 : 1.6);
     subtitle.style.top = top + '%';
     subtitle.style.left = (nx + 1) / W * 100 + '%';
-    drawScene();
+    // The camera flies toward the point where the sun meets the water.
+    const cb = computer.getBoundingClientRect();
+    computer.style.transformOrigin =
+      `${box.left - cb.left + cx / W * box.width}px ${box.top - cb.top + (hy - r * 0.2) / H * box.height}px`;
+    paintBack();
+    render();
+    field.resample();
   }
 
-  function drawScene() {
-    const { W, H, hy, r, cx, cy, k, base, lock, stars, ctx, img, buf, ptr, tick } = S;
-    buf.set(base);
+  /* The far layer: sea glints, sparkles and the ripple under the cursor. */
+  function paintBack() {
+    const { W, H, hy, r, cx, cy, k, base, lock, stars, back, ptr, tick } = S;
+    back.set(base);
     const seaH = H - hy;
-    // the sun's reflection, broken into moving glints
     for (let y = hy + 1; y < H; y++) {
       const t = (y - hy) / seaH;
       const hw = r * (0.28 + 0.8 * t);
@@ -349,17 +420,16 @@
         if (lock[i]) continue;
         const e = Math.abs(x - cx) / hw;
         const n = vnoise(x * fx + tick * 0.07, y * 0.9 + tick * 0.045);
-        if (n > 0.43 + 0.5 * e * e + 0.12 * t) buf[i] = BLUE;
+        if (n > 0.43 + 0.5 * e * e + 0.12 * t) back[i] = BLUE;
       }
     }
     for (const s of stars) {
       const b = Math.sin(tick * 0.22 + s.p);
       if (b < 0.1) continue;
       const i = s.y * W + s.x;
-      buf[i] = PAPER;
-      if (s.big && b > 0.8) { buf[i - 1] = buf[i + 1] = buf[i - W] = buf[i + W] = PAPER; }
+      back[i] = PAPER;
+      if (s.big && b > 0.8) { back[i - 1] = back[i + 1] = back[i - W] = back[i + W] = PAPER; }
     }
-    // the sun shimmers where the cursor touches it
     if (ptr && Math.hypot(ptr.x - cx, ptr.y - cy) < r * 1.25) {
       const reach = r * 0.85;
       const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(hy - 1, Math.ceil(cy + r));
@@ -370,28 +440,349 @@
           const dp = Math.hypot(x - ptr.x, y - ptr.y);
           if (dp > reach) continue;
           const ring = ((dp - tick * 1.1) % (11 * k) + 11 * k) % (11 * k);
-          if (ring < 1.6 * k && bayer(x, y) < 1 - dp / reach) buf[i] = PAPER;
+          if (ring < 1.6 * k && bayer(x, y) < 1 - dp / reach) back[i] = PAPER;
+        }
+      }
+    }
+  }
+
+  /* Composite far layer, standing shoreline, settled sand and loose grains.
+     In flight the near layer is magnified more than the far one, so the
+     shoreline slides out past the edges of the glass before the sun does. */
+  function render() {
+    const { W, H, N, hy, cx, buf, back, solid, gone, front, bed, gx, gy, gc, count, ctx, img } = S;
+    if (fl <= 0) {
+      for (let i = 0; i < N; i++) buf[i] = bed[i] || (solid[i] && gone[i] !== 1 ? front[i] : back[i]);
+      for (let g = 0; g < count; g++) {
+        const x = gx[g] | 0, y = gy[g] | 0;
+        if (x >= 0 && x < W && y >= 0 && y < H) buf[y * W + x] = gc[g];
+      }
+    } else {
+      const e = fl * fl * (3 - 2 * fl);
+      const z = 1 + 3.4 * e * e, fy = hy;
+      for (let y = 0; y < H; y++) {
+        const row = Math.round(fy + (y - fy) / z) * W;
+        for (let x = 0; x < W; x++) {
+          const j = row + Math.round(cx + (x - cx) / z), i = y * W + x;
+          buf[i] = bed[j] || (solid[j] && gone[j] !== 1 ? front[j] : back[i]);
         }
       }
     }
     ctx.putImageData(img, 0, 0);
   }
 
-  let last = 0;
-  function loop(now) {
-    requestAnimationFrame(loop);
-    if (!S || document.hidden || document.body.classList.contains('travelling')) return;
-    if (now - last < 95) return;
-    last = now;
-    S.tick++;
-    drawScene();
+  /* ---------- sand ---------- */
+  function settle(col, ink) {
+    const { W, H, floor, bed } = S;
+    col = Math.max(0, Math.min(W - 1, col));
+    // Roll downhill until the pile can hold the grain.
+    for (let n = 0; n < W; n++) {
+      const a = col > 0 ? floor[col - 1] : 0, b = col < W - 1 ? floor[col + 1] : 0;
+      if (Math.max(a, b) <= floor[col] + 1) break;
+      col += a === b ? (Math.random() < 0.5 ? -1 : 1) : a > b ? -1 : 1;
+    }
+    if (floor[col] <= 0) return;
+    floor[col]--;
+    // Dark stone on a dark shore would vanish, so the pile gets some light.
+    bed[floor[col] * W + col] = ink === INK && Math.random() < 0.42 ? PAPER : ink;
   }
+  function emit(x, y, ink, u, v) {
+    if (reduced || S.count === MAX_GRAINS) { settle(Math.round(x), ink); return; }
+    const g = S.count++;
+    S.gx[g] = x; S.gy[g] = y; S.gu[g] = u; S.gv[g] = v; S.gc[g] = ink;
+  }
+  function stepSand(now, dt) {
+    const { W, H, k, floor, gx, gy, gu, gv, gc, drops, gone, front } = S;
+    // Pieces that lost their support let go one pixel at a time.
+    if (drops.length) {
+      let keep = 0;
+      for (let n = 0; n < drops.length; n += 2) {
+        const i = drops[n];
+        if (drops[n + 1] > now) { drops[keep++] = i; drops[keep++] = drops[n + 1]; continue; }
+        if (gone[i] !== 2) continue;
+        gone[i] = 1;
+        emit(i % W, (i / W) | 0, front[i], (Math.random() - 0.5) * 26 * k, (8 + Math.random() * 40) * k);
+      }
+      drops.length = keep;
+    }
+    const drag = Math.exp(-dt * 1.5), g = 620 * k * dt;
+    let live = 0;
+    for (let n = 0; n < S.count; n++) {
+      gu[n] *= drag;
+      gv[n] = gv[n] * drag + g;
+      let x = gx[n] + gu[n] * dt, y = gy[n] + gv[n] * dt;
+      if (x < 0) { x = 0; gu[n] *= -0.35; } else if (x > W - 1) { x = W - 1; gu[n] *= -0.35; }
+      if (y < 0) { y = 0; gv[n] *= -0.2; }
+      const col = Math.round(x);
+      if (y + 1 >= floor[col]) { settle(col, gc[n]); continue; }
+      gx[live] = x; gy[live] = y; gu[live] = gu[n]; gv[live] = gv[n]; gc[live++] = gc[n];
+    }
+    S.count = live;
+  }
+
+  /* ---------- carving ---------- */
+  // Flood outward from the anchors. Whatever the flood cannot reach has
+  // nothing underneath it any more.
+  function loosePixels() {
+    const { W, H, N, solid, gone, seen, stack, anchors } = S;
+    seen.fill(0);
+    let top = 0;
+    for (const a of anchors) if (!gone[a] && !seen[a]) { seen[a] = 1; stack[top++] = a; }
+    while (top) {
+      const i = stack[--top], x = i % W, y = (i / W) | 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy;
+        if (yy < 0 || yy >= H) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          if (xx < 0 || xx >= W) continue;
+          const j = yy * W + xx;
+          if (seen[j] || !solid[j] || gone[j]) continue;
+          seen[j] = 1; stack[top++] = j;
+        }
+      }
+    }
+    const loose = [];
+    for (let i = 0; i < N; i++) if (solid[i] && !gone[i] && !seen[i]) loose.push(i);
+    return loose;
+  }
+  function collapse(now) {
+    S.check = false; S.checked = now;
+    const loose = loosePixels();
+    if (!loose.length) return;
+    const { W, k, gone, drops } = S;
+    const low = (loose[loose.length - 1] / W) | 0;
+    // The break travels upward: the lowest stones go first.
+    for (const i of loose) {
+      gone[i] = 2;
+      drops.push(i, now + (low - ((i / W) | 0)) * 7 / k + Math.random() * 170);
+    }
+  }
+  function erode(a, b) {
+    const { W, H, k, solid, gone, front } = S;
+    const dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy);
+    if (!dist) return;
+    const ux = dx / dist, uy = dy / dist;
+    const radius = (8.5 + Math.min(5, dist * 0.18)) * k, reach = radius + 4 * k;
+    const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x) - reach)), x1 = Math.min(W - 1, Math.ceil(Math.max(a.x, b.x) + reach));
+    const y0 = Math.max(0, Math.floor(Math.min(a.y, b.y) - reach)), y1 = Math.min(H - 1, Math.ceil(Math.max(a.y, b.y) + reach));
+    let changed = false;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const i = y * W + x;
+        if (!solid[i] || gone[i]) continue;
+        const px = x - a.x, py = y - a.y;
+        const t = Math.max(0, Math.min(dist, px * ux + py * uy));
+        const rx = px - ux * t, ry = py - uy * t;
+        const edge = radius + (Math.random() - 0.5) * 7 * k;   // a ragged cut
+        if (rx * rx + ry * ry > edge * edge) continue;
+        gone[i] = 1;
+        changed = true;
+        if (Math.random() < 0.6) {
+          const sp = (30 + Math.random() * Math.random() * 300) * k;
+          emit(x, y, front[i],
+            ux * (40 * k + sp * 0.5) + (Math.random() - 0.5) * sp * 1.3 + rx / radius * 30 * k,
+            uy * sp * 0.4 - sp * (Math.random() * 0.9 + 0.2));
+        }
+      }
+    }
+    if (changed) {
+      S.check = S.damaged = true;
+      restoreBtn.hidden = false;
+      hint.hidden = true;
+    }
+  }
+  function restore() {
+    if (!S || !S.damaged) return;
+    S.gone.fill(0); S.bed.fill(0); S.floor.fill(S.H);
+    S.count = 0; S.drops.length = 0;
+    S.check = S.damaged = false;
+    restoreBtn.hidden = true;
+    render();
+    field.replay();
+  }
+  restoreBtn.addEventListener('click', restore);
+
+  const locate = (e) => {
+    const b = sceneCanvas.getBoundingClientRect();
+    return { x: (e.clientX - b.left) / b.width * S.W, y: (e.clientY - b.top) / b.height * S.H };
+  };
+  let drag = null;
+  screen.addEventListener('pointerdown', (e) => {
+    if (!S || e.button !== 0 || !e.isPrimary || e.target.closest('header,nav')) return;
+    drag = { id: e.pointerId, last: locate(e), moved: false };
+  });
   screen.addEventListener('pointermove', (e) => {
     if (!S) return;
-    const b = sceneCanvas.getBoundingClientRect();
-    S.ptr = { x: (e.clientX - b.left) / b.width * S.W, y: (e.clientY - b.top) / b.height * S.H };
+    const p = locate(e);
+    S.ptr = p;
+    if (!drag || e.pointerId !== drag.id || !(e.buttons & 1)) return;
+    const dist = Math.hypot(p.x - drag.last.x, p.y - drag.last.y);
+    if (!drag.moved) {
+      if (dist < 2) return;
+      drag.moved = true;
+      try { screen.setPointerCapture(drag.id); } catch { /* pointer already gone */ }
+      field.pause();
+    }
+    if (dist < 0.5) return;
+    erode(drag.last, p);
+    drag.last = p;
   });
   screen.addEventListener('pointerleave', () => { if (S) S.ptr = null; });
+  const release = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const moved = drag.moved;
+    drag = null;
+    if (moved) { S.check = true; setTimeout(field.resample, 260); }
+  };
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+
+  /* ---------- one loop for all of it ---------- */
+  let lastTick = 0, lastFrame = 0;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.max(0, Math.min(0.04, (now - lastFrame) / 1000));
+    lastFrame = now;
+    if (!S || document.hidden) return;
+    let dirty = false;
+    if (fl !== flTarget) {
+      fl = reduced ? flTarget : Math.max(0, Math.min(1, fl + (flTarget > fl ? 1 : -1) * dt / 1.15));
+      dirty = true;
+    } else if (fl === 1) return;                       // the desk is out of sight
+    if (!reduced && now - lastTick >= 95) { lastTick = now; S.tick++; paintBack(); dirty = true; }
+    if (S.check && now - S.checked > 70) { collapse(now); dirty = true; }
+    if (S.count || S.drops.length) { stepSand(now, dt); dirty = true; }
+    if (drag && drag.moved) dirty = true;
+    if (dirty) render();
+  }
+
+  /* ------------------------------------------------------------------
+     The number field. Wherever the pointer goes, the picture underneath
+     is read out as digits: each stroke inverts the pixels it lands on, so
+     sky, water and stone keep their shading while they turn into numbers.
+  ------------------------------------------------------------------ */
+  const GLYPHS = [
+    '01110 10001 10011 10101 11001 10001 01110', '00100 01100 00100 00100 00100 00100 01110',
+    '01110 10001 00001 00010 00100 01000 11111', '11110 00001 00001 01110 00001 00001 11110',
+    '00010 00110 01010 10010 11111 00010 00010', '11111 10000 11110 00001 00001 10001 01110',
+    '00110 01000 10000 11110 10001 10001 01110', '11111 00001 00010 00100 01000 01000 01000',
+    '01110 10001 10001 01110 10001 10001 01110', '01110 10001 10001 01111 00001 00010 01100',
+  ].map((g) => g.split(' ').map((row) => parseInt(row, 2)));
+  const CELL_W = 7, CELL_H = 9;       // a 5 x 7 glyph with a pixel of air around it
+
+  // `measure` returns the field size in cells' units, `where` maps a pointer
+  // event to those units (or null when the pointer is somewhere it should
+  // leave alone), and `path` is the sweep played when nobody is pointing.
+  function numberField(canvas, target, measure, where, path) {
+    const ctx = canvas.getContext('2d');
+    const cells = new Map();
+    let cols = 0, rows = 0, frame = 0, focus = null, prev = null, demo = null, paused = true;
+    const wake = () => { if (!frame) frame = requestAnimationFrame(draw); };
+
+    function stamp(p, now, age) {
+      const c0 = Math.floor(p.x / CELL_W), r0 = Math.floor(p.y / CELL_H);
+      for (let j = -3; j <= 3; j++) for (let i = -5; i <= 5; i++) {
+        const u = c0 + i, v = r0 + j;
+        if (u < 0 || u >= cols || v < 0 || v >= rows) continue;
+        const key = v * cols + u;
+        // A ragged outline that holds still while the pointer does.
+        const edge = hash(u, v);
+        if (Math.hypot(i / 5.4, j / 3.3) > 0.52 + 0.5 * edge) continue;
+        let cell = cells.get(key);
+        if (!cell) cells.set(key, cell = { u, v, n: (Math.random() * 10) | 0, flip: now + 90 + Math.random() * 120, until: 0 });
+        cell.until = Math.max(cell.until, now - age + 70 + edge * 150);
+      }
+    }
+    function draw(now) {
+      frame = 0;
+      if (paused) return;
+      if (demo !== null) {
+        const t = (now - demo) / 3000;
+        focus = t >= 1 ? null : path(t);
+        if (t >= 1) demo = null;
+      }
+      if (focus) {
+        if (prev) {
+          const d = Math.hypot(focus.x - prev.x, focus.y - prev.y);
+          if (d < 110) for (let s = 8; s < d; s += 8) stamp({ x: prev.x + (focus.x - prev.x) * s / d, y: prev.y + (focus.y - prev.y) * s / d }, now, 40);
+        }
+        stamp(focus, now, 0);
+      }
+      prev = focus;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const [key, cell] of cells) {
+        if (now >= cell.until) { cells.delete(key); continue; }
+        if (now >= cell.flip) { cell.n = (Math.random() * 10) | 0; cell.flip = now + 100 + Math.random() * 240; }
+        const glyph = GLYPHS[cell.n], x = cell.u * CELL_W + 1, y = cell.v * CELL_H + 1;
+        for (let r = 0; r < 7; r++) {
+          const bits = glyph[r];
+          for (let b = 0; b < 5; b++) if (bits & (16 >> b)) ctx.fillRect(x + b, y + r, 1, 1);
+        }
+      }
+      if (cells.size || demo !== null) wake();
+    }
+    function track(e) {
+      if (paused) return;
+      const p = where(e);
+      if (!p && !focus && demo === null) return;
+      demo = null;
+      focus = p;
+      wake();
+    }
+    const leave = () => { focus = demo = null; wake(); };
+    target.addEventListener('pointermove', track);
+    target.addEventListener('pointerdown', track);
+    target.addEventListener('pointerleave', leave);
+    target.addEventListener('pointercancel', leave);
+    target.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') leave(); });
+    addEventListener('blur', leave);
+    return {
+      pause() {
+        paused = true;
+        focus = prev = demo = null;
+        cells.clear();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      },
+      resample() {
+        const size = measure();
+        if (!size) return;
+        canvas.width = size.width; canvas.height = size.height;
+        ctx.fillStyle = '#fff';
+        cols = Math.ceil(size.width / CELL_W); rows = Math.ceil(size.height / CELL_H);
+        cells.clear();
+        focus = prev = null;
+        paused = false;
+      },
+      replay() { if (!paused && !reduced && path) { demo = performance.now(); wake(); } },
+    };
+  }
+
+  // On the desktop the digits sit on the same pixel grid as the artwork.
+  const field = numberField(document.getElementById('digits'), screen,
+    () => (S && !reduced ? { width: S.W, height: S.H } : null),
+    (e) => {
+      if (drag && drag.moved) return null;
+      return locate(e);
+    },
+    (t) => (S.portrait
+      ? { x: S.W * (0.15 + 0.65 * t), y: S.H * (0.25 + 0.45 * t) }
+      : { x: S.W * (0.21 + 0.6 * t), y: S.H * (0.31 + 0.11 * Math.sin(t * Math.PI)) }));
+
+  // The same field follows the pointer across the About and Projects views,
+  // staying off anything you can read or click.
+  let pageUnit = 1;
+  const pageField = numberField(document.getElementById('numbers'), document,
+    () => {
+      if (reduced || !innerWidth || !innerHeight) return null;
+      pageUnit = Math.max(1.5, Math.min(3, innerWidth / 640));
+      return { width: Math.ceil(innerWidth / pageUnit), height: Math.ceil(innerHeight / pageUnit) };
+    },
+    (e) => {
+      if (!current || dialog.open || fl < 1) return null;
+      if (e.target.closest && e.target.closest('.card,a,button,p,h2,#portrait')) return null;
+      return { x: e.clientX / pageUnit, y: e.clientY / pageUnit };
+    }, null);
 
   /* ------------------------------------------------------------------
      Full-screen views
@@ -460,11 +851,18 @@
     document.querySelectorAll('header [aria-current]').forEach((b) => b.removeAttribute('aria-current'));
     void journey.offsetWidth;
     document.body.classList.add('travelling');
+    field.pause();
+    flTarget = 1;
+    if (instant || reduced) fl = 1;
+    pageField.resample();
     document.getElementById('return').focus({ preventScroll: true });
   }
   function hideView() {
     if (!current) return;
     current = null;
+    pageField.pause();
+    flTarget = 0;
+    if (S) { S.ptr = null; field.resample(); }
     document.body.classList.remove('instant');
     document.body.classList.remove('travelling');
     document.title = 'Milan Gupta';
@@ -482,7 +880,7 @@
   addEventListener('hashchange', route);
   addEventListener('popstate', route);
   document.getElementById('return').addEventListener('click', goHome);
-  document.getElementById('home').addEventListener('click', goHome);
+  document.getElementById('home').addEventListener('click', () => { if (current) goHome(); else if (S && S.damaged) restore(); else field.replay(); });
 
   /* Headings set in chunky pixels, like the name on the desktop. */
   function pixelTitle(el) {
@@ -601,7 +999,7 @@
   function press(key) {
     const cap = document.querySelector(`.key[data-key="${key}"]`);
     if (cap) { cap.classList.add('down'); setTimeout(() => cap.classList.remove('down'), 120); }
-    if (key === 'Escape') { if (dialog.open) dialog.close(); else goHome(); return; }
+    if (key === 'Escape') { if (dialog.open) dialog.close(); else if (current) goHome(); else restore(); return; }
     const n = Number(key);
     if (n >= 1 && n <= dock.children.length && !current && !dialog.open) dock.children[n - 1].click();
   }
@@ -609,6 +1007,7 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape') { if (!dialog.open) press('Escape'); return; }
     if (/^[1-6]$/.test(e.key)) press(e.key);
+    if (e.key.toLowerCase() === 'r' && !current && !dialog.open) restore();
   });
   document.querySelectorAll('.key[data-key]').forEach((kcap) => kcap.addEventListener('click', () => press(kcap.dataset.key)));
 
@@ -629,7 +1028,7 @@
   let resizeTimer;
   addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { buildScene(); if (current) drawBackdrop(current); }, 120);
+    resizeTimer = setTimeout(() => { buildScene(); if (current) { drawBackdrop(current); pageField.resample(); } }, 120);
   });
 
   document.querySelectorAll('.pixel').forEach(pixelTitle);
@@ -637,5 +1036,8 @@
   buildScene();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(buildScene);
   route();
-  if (!reduced) requestAnimationFrame(loop);
+  requestAnimationFrame(loop);
+  // Show what the pointer does before anyone has moved it.
+  if (!current) setTimeout(() => { field.replay(); }, 500);
+  setTimeout(() => { hint.classList.add('done'); }, 9000);
 })();
