@@ -938,7 +938,7 @@
   const sections = { cv: 'CV', email: 'Email', project: 'Project' };
   function openWindow(id, heading) {
     for (const s of Object.keys(sections)) document.getElementById(s).hidden = s !== id;
-    dialog.className = id === 'cv' ? 'wide' : id === 'email' ? 'small' : '';
+    dialog.className = id === 'cv' || id === 'email' ? 'small' : '';
     title.textContent = heading || sections[id];
     if (!dialog.open) dialog.showModal();
     document.getElementById(id).scrollTop = 0;
@@ -949,6 +949,7 @@
   const address = ['milangupta2026', 'gmail.com'].join('@');
   document.getElementById('address').textContent = address;
   document.getElementById('compose').href = 'mailto:' + address;
+  Object.assign(document.getElementById('cv-mail'), { textContent: address, href: 'mailto:' + address });
   const copy = document.getElementById('copy');
   copy.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(address); copy.textContent = 'Copied'; }

@@ -429,3 +429,6 @@ dialog :is(button,a):hover { background:#1a3aff; color:white; border-color:#1010
   #computer, #journey, #dock svg, .card, #return { transition:none }
   #dock > :is(:hover,:focus-visible) svg { transform:none }
 }
+
+.cv-note { margin:0; font-size:17px; line-height:1.5 }
+.cv-note a { color:#173dea; font-weight:700; overflow-wrap:anywhere }
