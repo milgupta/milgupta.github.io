@@ -338,6 +338,24 @@
       }
     }
 
+    // A banner plane, far off. Projects lives on it: the camera flies here.
+    const plane = portrait ? { x: Math.round(W * 0.17), y: Math.round(H * 0.43) } : { x: Math.round(W * 0.52), y: Math.round(H * 0.45) };
+    {
+      const dot = (x, y, col) => { const i = y * W + x; baseBuf[i] = col; lock[i] = 1; };
+      const { x, y } = plane;
+      for (let n = -4; n <= 3; n++) dot(x + n, y, INK);                 // fuselage
+      dot(x + 3, y - 1, INK); dot(x + 3, y - 2, INK); dot(x + 2, y - 1, INK);   // fin
+      dot(x - 1, y + 1, BLUE); dot(x, y + 1, BLUE); dot(x + 1, y + 1, BLUE);    // wing
+      dot(x - 2, y - 1, BLUE);                                          // cockpit
+      dot(x - 5, y - 1, INK); dot(x - 5, y + 1, INK);                   // propeller
+      for (let b = 0; b < 4; b++) {                                     // banners on a tow line
+        const bx = x + 7 + b * 10;
+        dot(bx - 2, y, INK);
+        for (let u = 0; u < 7; u++) { dot(bx + u, y - 1, INK); dot(bx + u, y + 1, INK); dot(bx + u, y, PAPER); }
+        dot(bx, y, INK); dot(bx + 6, y, INK);
+      }
+    }
+
     // Shade the near layer: ink, with a lit rim and scrub on the thick parts.
     const front = new Uint32Array(N);
     for (let y = 0; y < H; y++) {
@@ -375,7 +393,7 @@
     const ctx = sceneCanvas.getContext('2d');
     const img = ctx.createImageData(W, H);
     S = {
-      W, H, N, hy, r, cx, cy, k, portrait, base: baseBuf, lock, stars, ctx, img,
+      W, H, N, hy, r, cx, cy, k, portrait, plane, fx: cx, fy: hy, base: baseBuf, lock, stars, ctx, img,
       buf: new Uint32Array(img.data.buffer),
       back: new Uint32Array(N),       // the far layer as it looks right now
       solid, front, anchors,
@@ -397,7 +415,7 @@
     subtitle.style.top = top + '%';
     subtitle.style.left = (nx + 1) / W * 100 + '%';
     // The camera flies toward the point where the sun meets the water.
-    aim();
+    if (current) setCamera(current);
     paintBack();
     render();
     field.resample();
@@ -409,16 +427,62 @@
     for (let n = el; n && n !== document.body; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
     return { x, y, w: el.offsetWidth, h: el.offsetHeight };
   };
-  // Point the camera at where the sun meets the water, and work out how far
-  // it has to push in before the glass alone fills the window.
-  function aim() {
+  /* One camera for the whole trip. It starts on the desk and ends on a
+     single thing that was already in the picture: the banner plane for
+     Projects, the sun for About. `P` is that thing on the page, `A` is
+     where it ends up in the window, `Z` is how much bigger it gets. */
+  let cam = null;
+  function setCamera(name) {
     if (!S) return;
-    const cp = place(computer), sp = place(screen);
-    const ox = sp.x + S.cx / S.W * sp.w, oy = sp.y + (S.hy - S.r * 0.2) / S.H * sp.h;
-    computer.style.transformOrigin = `${ox - cp.x}px ${oy - cp.y}px`;
-    const vx = ox - scrollX, vy = oy - scrollY, l = sp.x - scrollX, t = sp.y - scrollY;
-    const zoom = 1.16 * Math.max(vx / (vx - l), (innerWidth - vx) / (l + sp.w - vx), vy / (vy - t), (innerHeight - vy) / (t + sp.h - vy));
-    computer.style.setProperty('--zoom', Math.max(1.6, Math.min(12, zoom)).toFixed(3));
+    const cp = place(computer), sp = place(screen), unit = sp.w / S.W;
+    const at = name === 'projects' ? S.plane : { x: S.cx, y: S.cy };
+    const P = { x: sp.x + (at.x + 0.5) * unit, y: sp.y + (at.y + 0.5) * unit };
+    computer.style.transformOrigin = `${P.x - cp.x}px ${P.y - cp.y}px`;
+    S.fx = at.x; S.fy = at.y;
+    let A, Z;
+    if (name === 'projects') {
+      // The big plane is 50 art pixels long and the far one is 8.
+      const big = planeCanvas.getBoundingClientRect();
+      const inView = big.width && big.right > 60 && big.left < innerWidth - 60;
+      const bar = airshow.getBoundingClientRect();
+      A = inView ? { x: big.left + big.width / 2, y: bar.top + bar.height / 2 } : { x: innerWidth / 2, y: bar.top + bar.height / 2 };
+      Z = Math.max(5, Math.min(24, 150 / (8 * unit)));
+    } else {
+      A = { x: innerWidth / 2, y: innerHeight / 2 };
+      Z = Math.max(2, 1.25 * Math.hypot(innerWidth, innerHeight) / (2 * S.r * unit));
+    }
+    cam = { name, Z, A, T: { x: A.x - (P.x - scrollX), y: A.y - (P.y - scrollY) } };
+    drawFrame();
+  }
+  const ramp = (a, b, x) => smooth(a, b, x);
+  function drawFrame() {
+    if (!cam) return;
+    const e = fl * fl * (3 - 2 * fl), s = Math.exp(Math.log(cam.Z) * e), u = ramp(0, 0.6, fl);
+    computer.style.transform = fl > 0 ? `translate3d(${cam.T.x * u}px,${cam.T.y * u}px,0) scale(${s})` : '';
+    const arrived = fl >= 1;
+    journey.classList.toggle('arrived', arrived);
+    if (cam.name === 'projects') {
+      // The Projects page rides along as a miniature pinned to the far plane.
+      journey.style.transformOrigin = `${cam.A.x}px ${cam.A.y}px`;
+      journey.style.transform = arrived ? '' : `translate3d(${-cam.T.x * (1 - u)}px,${-cam.T.y * (1 - u)}px,0) scale(${s / cam.Z})`;
+      journey.style.opacity = ramp(0, 0.1, fl);
+      journey.style.setProperty('--sky', ramp(0.35, 0.8, e));
+    } else {
+      journey.style.transform = '';
+      journey.style.opacity = ramp(0.72, 1, fl);
+    }
+    journey.style.setProperty('--arrive', ramp(0.84, 1, fl));
+  }
+  function drawSky() {
+    const W = Math.min(900, Math.ceil(innerWidth / 2)), H = Math.ceil(W * innerHeight / innerWidth);
+    backdrop.width = W; backdrop.height = H;
+    const ctx = backdrop.getContext('2d'), img = ctx.createImageData(W, H), buf = new Uint32Array(img.data.buffer);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const cloud = fbm(x * 0.006 + 2.3, y * 0.021 + 9.1), wisp = fbm(x * 0.02 + 40, y * 0.07 + 3);
+      const v = 0.99 - 0.05 * y / H - 0.34 * smooth(0.5, 0.78, cloud) - 0.1 * smooth(0.55, 0.8, wisp);
+      buf[y * W + x] = v < bayer(x, y) ? INK : PAPER;
+    }
+    ctx.putImageData(img, 0, 0);
   }
 
   /* The far layer: sea glints, sparkles and the ripple under the cursor. */
@@ -466,7 +530,7 @@
      In flight the near layer is magnified more than the far one, so the
      shoreline slides out past the edges of the glass before the sun does. */
   function render() {
-    const { W, H, N, hy, cx, buf, back, solid, gone, front, bed, gx, gy, gc, count, ctx, img } = S;
+    const { W, H, N, buf, back, solid, gone, front, bed, gx, gy, gc, count, ctx, img } = S;
     if (fl <= 0) {
       for (let i = 0; i < N; i++) buf[i] = bed[i] || (solid[i] && gone[i] !== 1 ? front[i] : back[i]);
       for (let g = 0; g < count; g++) {
@@ -476,7 +540,7 @@
     } else {
       const e = fl * fl * (3 - 2 * fl);
       // By the end the shoreline is behind the camera and only the far layer is left.
-      const z = Math.exp(4.6 * e * e), fy = hy;
+      const z = Math.exp(4.6 * e * e), fy = S.fy, cx = S.fx;
       if (fl >= 1) buf.set(back);
       else for (let y = 0; y < H; y++) {
         const row = Math.round(fy + (y - fy) / z) * W;
@@ -665,8 +729,10 @@
     if (!S || document.hidden) return;
     let dirty = false;
     if (fl !== flTarget) {
-      fl = reduced ? flTarget : Math.max(0, Math.min(1, fl + (flTarget > fl ? 1 : -1) * dt / 1.15));
+      fl = reduced ? flTarget : Math.max(0, Math.min(1, fl + (flTarget > fl ? 1 : -1) * dt / 1.5));
       dirty = true;
+      drawFrame();
+      if (fl === 0) landed();
     }
     if (!reduced && now - lastTick >= 95) { lastTick = now; S.tick++; paintBack(); dirty = true; }
     if (S.check && now - S.checked > 70) { collapse(now); dirty = true; }
@@ -860,11 +926,12 @@
     if (dialog.open) dialog.close();
     document.body.classList.toggle('instant', !!instant);
     current = name;
-    if (name === 'projects') airX = null;
     for (const [n, el] of Object.entries(views)) el.hidden = n !== name;
-    journey.classList.toggle('dark', name === 'projects');
+    journey.classList.toggle('dark', name === 'about');
+    journey.style.transform = '';
     journey.hidden = false;
     journey.scrollTop = 0;
+    if (name === 'projects') { drawSky(); airX = airshow.clientWidth / 2 - 75; flight.style.transform = `translate3d(${airX}px,0,0)`; }
     document.title = (name === 'about' ? 'About' : 'Projects') + ' · Milan Gupta';
     document.querySelectorAll('header [aria-current]').forEach((b) => b.removeAttribute('aria-current'));
     void journey.offsetWidth;
@@ -872,20 +939,30 @@
     field.pause();
     flTarget = 1;
     if (instant || reduced) fl = 1;
+    setCamera(name);
     pageField.resample();
     document.getElementById('return').focus({ preventScroll: true });
   }
   function hideView() {
     if (!current) return;
+    // Fly back out from wherever the plane has got to.
+    journey.scrollTop = 0;
+    setCamera(current);
     current = null;
     pageField.pause();
     flTarget = 0;
-    if (S) { S.ptr = null; field.resample(); }
     document.body.classList.remove('instant');
-    document.body.classList.remove('travelling');
     document.title = 'Milan Gupta';
     document.getElementById('home').setAttribute('aria-current', 'page');
-    setTimeout(() => { if (!current) journey.hidden = true; }, reduced ? 0 : 480);
+    if (reduced) { fl = 0; drawFrame(); landed(); }
+  }
+  function landed() {
+    if (current) return;
+    cam = null;
+    computer.style.transform = '';
+    journey.hidden = true;
+    document.body.classList.remove('travelling');
+    if (S) { S.ptr = null; field.resample(); render(); }
   }
   function route(e) {
     const h = location.hash.slice(1);
@@ -1026,7 +1103,7 @@
     const c = planeCanvas.getContext('2d');
     c.clearRect(0, 0, 50, 20);
     const px = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
-    const P = '#f4f3ee', B = '#2746ff', K = '#0b0b0b';
+    const P = '#0b0b0b', B = '#2746ff', K = '#f4f3ee';
     px(P, 8, 8, 30, 5); px(P, 5, 9, 3, 3); px(P, 3, 10, 2, 1);          // fuselage and nose
     px(P, 38, 8, 5, 3); px(P, 43, 8, 4, 2);                             // tail boom
     px(P, 44, 2, 3, 6); px(P, 42, 4, 2, 4); px(P, 40, 6, 2, 2);         // fin
@@ -1045,11 +1122,10 @@
   airshow.classList.toggle('still', reduced);
   function fly(now) {
     requestAnimationFrame(fly);
-    if (reduced || current !== 'projects' || document.hidden) { airLast = 0; return; }
+    if (reduced || current !== 'projects' || fl < 1 || document.hidden) { airLast = 0; return; }
     const dt = airLast ? Math.min(0.05, (now - airLast) / 1000) : 0;
     airLast = now;
     const span = flight.offsetWidth, room = airshow.clientWidth;
-    if (airX === null) airX = room * 0.55;
     airSpeed += ((airSlow ? 14 : 70) - airSpeed) * Math.min(1, dt * 5);
     airX -= airSpeed * dt;
     if (airX < -span - 40) airX = room + 40;          // out one side, back in the other
