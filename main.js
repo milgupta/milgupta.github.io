@@ -191,7 +191,7 @@
 
   function buildScene() {
     const box = screen.getBoundingClientRect();
-    if (!box.width || document.body.classList.contains('travelling')) return;
+    if (!box.width) return;
     const portrait = box.width < box.height;
     const W = portrait ? 240 : 640;
     const H = Math.round(W * box.height / box.width);
@@ -397,12 +397,28 @@
     subtitle.style.top = top + '%';
     subtitle.style.left = (nx + 1) / W * 100 + '%';
     // The camera flies toward the point where the sun meets the water.
-    const cb = computer.getBoundingClientRect();
-    computer.style.transformOrigin =
-      `${box.left - cb.left + cx / W * box.width}px ${box.top - cb.top + (hy - r * 0.2) / H * box.height}px`;
+    aim();
     paintBack();
     render();
     field.resample();
+  }
+
+  // Layout positions that ignore any transform already on the computer.
+  const place = (el) => {
+    let x = 0, y = 0;
+    for (let n = el; n && n !== document.body; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+    return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+  };
+  // Point the camera at where the sun meets the water, and work out how far
+  // it has to push in before the glass alone fills the window.
+  function aim() {
+    if (!S) return;
+    const cp = place(computer), sp = place(screen);
+    const ox = sp.x + S.cx / S.W * sp.w, oy = sp.y + (S.hy - S.r * 0.2) / S.H * sp.h;
+    computer.style.transformOrigin = `${ox - cp.x}px ${oy - cp.y}px`;
+    const vx = ox - scrollX, vy = oy - scrollY, l = sp.x - scrollX, t = sp.y - scrollY;
+    const zoom = 1.16 * Math.max(vx / (vx - l), (innerWidth - vx) / (l + sp.w - vx), vy / (vy - t), (innerHeight - vy) / (t + sp.h - vy));
+    computer.style.setProperty('--zoom', Math.max(1.6, Math.min(12, zoom)).toFixed(3));
   }
 
   /* The far layer: sea glints, sparkles and the ripple under the cursor. */
@@ -459,8 +475,10 @@
       }
     } else {
       const e = fl * fl * (3 - 2 * fl);
-      const z = 1 + 3.4 * e * e, fy = hy;
-      for (let y = 0; y < H; y++) {
+      // By the end the shoreline is behind the camera and only the far layer is left.
+      const z = Math.exp(4.6 * e * e), fy = hy;
+      if (fl >= 1) buf.set(back);
+      else for (let y = 0; y < H; y++) {
         const row = Math.round(fy + (y - fy) / z) * W;
         for (let x = 0; x < W; x++) {
           const j = row + Math.round(cx + (x - cx) / z), i = y * W + x;
@@ -649,7 +667,7 @@
     if (fl !== flTarget) {
       fl = reduced ? flTarget : Math.max(0, Math.min(1, fl + (flTarget > fl ? 1 : -1) * dt / 1.15));
       dirty = true;
-    } else if (fl === 1) return;                       // the desk is out of sight
+    }
     if (!reduced && now - lastTick >= 95) { lastTick = now; S.tick++; paintBack(); dirty = true; }
     if (S.check && now - S.checked > 70) { collapse(now); dirty = true; }
     if (S.count || S.drops.length) { stepSand(now, dt); dirty = true; }
@@ -847,7 +865,6 @@
     journey.classList.toggle('dark', name === 'projects');
     journey.hidden = false;
     journey.scrollTop = 0;
-    drawBackdrop(name);
     document.title = (name === 'about' ? 'About' : 'Projects') + ' · Milan Gupta';
     document.querySelectorAll('header [aria-current]').forEach((b) => b.removeAttribute('aria-current'));
     void journey.offsetWidth;
@@ -1091,7 +1108,7 @@
   let resizeTimer;
   addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { buildScene(); if (current) { drawBackdrop(current); pageField.resample(); } }, 120);
+    resizeTimer = setTimeout(() => { buildScene(); if (current) pageField.resample(); }, 120);
   });
 
   document.querySelectorAll('.pixel').forEach(pixelTitle);
