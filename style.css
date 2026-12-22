@@ -332,8 +332,11 @@ time { white-space:pre; font-variant-numeric:tabular-nums }
   flex:none;
   position:relative;
   margin-left:34px;
-  padding:9px 14px 8px;
+  display:flex; align-items:center; gap:10px;
+  padding:8px 14px 8px 9px;
   border:2px solid #080916;
+  border-radius:8px;
+  text-align:left;
   background:var(--paper);
   color:#0b0b0b;
   font:700 13px/1.1 Menlo,Consolas,monospace;
@@ -342,34 +345,39 @@ time { white-space:pre; font-variant-numeric:tabular-nums }
   box-shadow:3px 3px 0 var(--blue);
   will-change:transform;
 }
+.banner img { width:26px; height:26px; border-radius:6px }
 .banner small { display:block; margin-top:4px; font-weight:400; font-size:10.5px; color:#3c3c44 }
 .banner::before {              /* tow line back to the one in front */
   content:""; position:absolute; right:100%; top:50%; width:36px; margin-right:2px;
   border-top:2px dotted #0b0b0b;
 }
 .banner:hover { background:#fff; color:#173dea }
-#cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:16px; max-width:1240px }
+#cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:22px; max-width:1180px }
 .card {
   display:flex;
   align-items:center;
-  gap:14px;
+  gap:18px;
   width:100%;
   text-align:left;
-  padding:14px 18px 14px 15px;
+  padding:20px 20px 20px 18px;
   color:#0d0d12;
-  background:#faf9f3;
+  background:#fdfcf8;
   border:2px solid #0d0d12;
-  border-radius:9px;
-  box-shadow:3px 4px 0 #080916;
-  font:700 clamp(14px,1.150vw,17px)/1.2 Menlo,Consolas,monospace;
-  letter-spacing:-.05em;
-  transition:transform .16s ease-out;
+  border-radius:16px;
+  box-shadow:5px 6px 0 #0d0d12;
+  transition:transform .16s ease-out, box-shadow .16s ease-out;
 }
-.card svg { flex:none; width:40px }
-.card small { display:block; margin-top:5px; font:normal 12px/1.35 Menlo,Consolas,monospace; letter-spacing:0; color:#3c3c44 }
-.card .arrow { margin-left:auto; font:22px/1.1 Menlo,monospace }
-.card:hover { transform:translateY(-3px); color:#173dea }
-.card:active { transform:translate(2px,2px); box-shadow:1px 2px #080916 }
+.card img { flex:none; width:64px; height:64px; border-radius:15px; box-shadow:0 0 0 2px #0d0d12 }
+.card .what { min-width:0; flex:1 }
+.card b { display:block; font:700 20px/1.15 "Helvetica Neue",Helvetica,Arial,sans-serif; letter-spacing:-.02em }
+.card small { display:block; margin-top:5px; font:400 14px/1.35 "Helvetica Neue",Helvetica,Arial,sans-serif; color:#44444d }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:11px }
+.chips i { font:normal 10.5px/1 Menlo,Consolas,monospace; padding:5px 7px; border-radius:20px; background:#e9e8e1; color:#26262c }
+.card .arrow { align-self:flex-start; font:20px/1 Menlo,monospace; color:#8a8a92; transition:transform .16s, color .16s }
+.card:hover { transform:translate(-2px,-3px); box-shadow:8px 10px 0 var(--blue) }
+.card:hover .arrow { color:var(--blue); transform:translate(2px,-2px) }
+.card:active { transform:translate(3px,4px); box-shadow:1px 2px 0 #0d0d12 }
+.plogo { display:block; width:56px; height:56px; border-radius:13px; box-shadow:0 0 0 2px #0d0d12; margin-bottom:14px }
 
 /* ---------- windows ---------- */
 dialog {

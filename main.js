@@ -8,62 +8,31 @@
   const PROJECTS = [
     {
       name: 'Electrance',
+      logo: 'assets/logos/electrance.svg',
       line: 'Free music studio in the browser',
       body: 'A full electronic music studio in a browser tab: arranger, piano-roll sequencer, synth editor and WAV/MIDI export. It started as a high school project about accessibility, so it also has gesture-control tools that let people with limited mobility play notes and control the computer with hand movements. 73K+ users across 14 countries, featured in the San Diego Business Journal.',
       tech: ['JavaScript', 'Web Audio', 'Tone.js', 'Python', 'OpenCV', 'MediaPipe'],
       links: [['Open the studio', 'https://electrance.xyz'], ['GitHub', GH + 'electrance-studio']],
     },
     {
-      name: 'Suited Poker',
-      line: 'Poker trainer for beginners',
-      body: "A training app for players who are past the rules and stuck on the rest. No-limit hold'em drills are graded on EV loss rather than right or wrong, an AI coach explains each spot in plain English, and there is a guided curriculum, a daily challenge and a table simulator against bots with different playing styles.",
-      tech: ['TypeScript', 'Next.js', 'Supabase', 'Stripe'],
-      links: [['Visit site', 'https://suitedpoker.vercel.app'], ['GitHub', GH + 'suitedpoker']],
-    },
-    {
       name: 'Body Fix',
+      logo: 'assets/logos/bodyfix.png',
       line: 'Stretching and pain relief app for iOS',
       body: 'Personalized stretching and pain relief routines for the lower back, neck, hips and more. 150 stretches and 50+ routines, free on iOS.',
       tech: ['Swift', 'SwiftUI'],
       links: [['Visit site', 'https://getbodyfix.vercel.app']],
     },
     {
-      name: 'Hootly',
-      line: 'AI study platform that cites its sources',
-      body: 'Upload your slides, notes or lectures and Hootly builds notes, flashcards, quizzes and a tutor that cites its sources, all from your own course materials, in about a minute.',
-      tech: ['TypeScript'],
-      links: [['Visit site', 'https://hootly.vercel.app']],
-    },
-    {
-      name: 'owner memory',
-      line: 'An agent that does an accounting handover',
-      body: "When an accounting practice is sold, the retiring owner's knowledge about each client usually leaves with him. Drop in the PDF he left for a client and a Claude agent writes down what he knew with the page each fact came from, checks the first month after the sale, fixes the bookings his rules settle, and drafts a question to the client for everything else. An independent student project on an invented practice.",
-      tech: ['Python', 'Claude'],
-      links: [['Live demo', 'https://milgupta.github.io/owner-memory/'], ['GitHub', GH + 'owner-memory']],
-    },
-    {
-      name: 'foodline',
-      line: 'Camera footage in, Line Loss Report out',
-      body: 'Overhead footage of a food assembly line goes in and a Line Loss Report comes out: trays per minute, every stoppage with what it cost, the top losses and what to change. Runs on a laptop by counting trays crossing a line and measuring the gaps between them.',
-      tech: ['Python', 'Computer vision'],
-      links: [['GitHub', GH + 'foodline']],
-    },
-    {
       name: 'HelixVault',
+      logo: 'assets/logos/helixvault.svg',
       line: 'A wallet recovery phrase, stored in DNA',
       body: "Encrypts a crypto wallet's recovery phrase, writes it into synthetic DNA strands, and gets it back from noisy, incomplete sequencing reads. A Monte Carlo study then measures how often recovery works under different lab error rates, and how much redundancy that costs.",
       tech: ['Python', 'Reed-Solomon', 'ChaCha20', 'Monte Carlo'],
       links: [['GitHub', GH + 'helixvault']],
     },
     {
-      name: 'llmledger',
-      line: 'Where is the LLM money going?',
-      body: 'A self-hosted proxy that sits between your code and the OpenAI and Anthropic APIs, forwards every call untouched, and records spend, latency and prompt regressions per feature, user and model. One Node process with no runtime dependencies and a dashboard it serves itself.',
-      tech: ['TypeScript', 'Node.js', 'SQLite'],
-      links: [['GitHub', GH + 'llmledger']],
-    },
-    {
       name: 'pgbranch',
+      logo: 'assets/logos/pgbranch.svg',
       line: 'A Postgres database per pull request',
       body: 'Every pull request gets its own Postgres database, copied from an anonymised snapshot and cleaned up when the PR closes.',
       tech: ['TypeScript', 'Postgres'],
@@ -71,6 +40,7 @@
     },
     {
       name: 'hookreplay',
+      logo: 'assets/logos/hookreplay.svg',
       line: 'Self-hosted webhook debugger',
       body: 'Capture webhooks, inspect them, replay them to localhost and retry failed deliveries, all on your own machine.',
       tech: ['TypeScript'],
@@ -78,20 +48,15 @@
     },
     {
       name: 'HEATLINE',
+      logo: 'assets/logos/heatline.svg',
       line: 'Night pursuit driving game',
       body: 'You are driving a stolen prototype out of the city with interceptors on your tail. Get through five districts and jump the bridge before it finishes opening. Plays in the browser with keyboard or gamepad.',
       tech: ['JavaScript', 'Browser game'],
       links: [['Play it', 'https://milgupta.github.io/heatline/'], ['GitHub', GH + 'heatline']],
     },
     {
-      name: 'ENCORE',
-      line: 'Time-loop murder mystery inside one song',
-      body: 'You are the new stagehand at a sold-out arena show. The singer dies during the encore, and then the same ninety seconds start again. Everyone else repeats; you keep what you learned. The whole show is synthesised live with the Web Audio API, so the song is the clock.',
-      tech: ['JavaScript', 'Web Audio'],
-      links: [['Play it', 'https://milgupta.github.io/encore/'], ['GitHub', GH + 'encore']],
-    },
-    {
       name: 'Dysarthria detection',
+      logo: 'assets/logos/dysarthria.svg',
       line: 'First-author machine learning paper',
       body: "A machine learning model that detects dysarthria, a motor speech disorder, from recordings of speech with 95% accuracy. Published as a first-author paper in a peer-reviewed Springer Nature journal and presented at CSCE '25 in Las Vegas.",
       tech: ['Python', 'CNNs', 'Signal processing'],
@@ -479,7 +444,7 @@
     const ctx = backdrop.getContext('2d'), img = ctx.createImageData(W, H), buf = new Uint32Array(img.data.buffer);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const cloud = fbm(x * 0.006 + 2.3, y * 0.021 + 9.1), wisp = fbm(x * 0.02 + 40, y * 0.07 + 3);
-      const v = 0.99 - 0.05 * y / H - 0.34 * smooth(0.5, 0.78, cloud) - 0.1 * smooth(0.55, 0.8, wisp);
+      const v = 1.0 - 0.06 * y / H - 0.2 * smooth(0.56, 0.8, cloud) * smooth(0.3, 0.9, wisp + 0.35);
       buf[y * W + x] = v < bayer(x, y) ? INK : PAPER;
     }
     ctx.putImageData(img, 0, 0);
@@ -1021,7 +986,7 @@
     c.putImageData(img, 0, 0);
     const face = new Image();
     face.onload = () => { c.imageSmoothingEnabled = false; c.drawImage(face, Math.round((W - face.width) / 2), H - face.height); };
-    face.src = 'assets/portrait.png';
+    face.src = 'assets/portrait.png?v=2';
   }
 
   /* ------------------------------------------------------------------
@@ -1054,6 +1019,7 @@
   function openProject(p) {
     const s = document.getElementById('project');
     s.querySelector('h3').textContent = p.name;
+    s.querySelector('.plogo').src = p.logo;
     s.querySelector('.lede').textContent = p.line;
     s.querySelector('.body').textContent = p.body;
     const tech = document.getElementById('project-skills');
@@ -1065,17 +1031,17 @@
     openWindow('project', p.name);
   }
 
-  const FOLDER = '<svg viewBox="0 0 44 44" aria-hidden="true"><rect x="2" y="2" width="40" height="40" rx="8" fill="#2746ff" stroke="#111" stroke-width="2.5"/><path d="M9 14h9.500l3 3.500H35V33H9z" fill="#fff"/><path d="M9 21.500h26" stroke="#2746ff" stroke-width="2"/></svg>';
   const cards = document.getElementById('cards');
   for (const p of PROJECTS) {
     const b = document.createElement('button');
     b.className = 'card';
     b.type = 'button';
     b.setAttribute('aria-haspopup', 'dialog');
-    b.innerHTML = `${FOLDER}<span></span><span class="arrow" aria-hidden="true">↗</span>`;
-    const label = b.children[1];
-    label.textContent = p.name;
-    label.append(Object.assign(document.createElement('small'), { textContent: p.line }));
+    b.innerHTML = `<img alt="" width="64" height="64"><span class="what"><b></b><small></small><span class="chips"></span></span><span class="arrow" aria-hidden="true">↗</span>`;
+    b.querySelector('img').src = p.logo;
+    b.querySelector('b').textContent = p.name;
+    b.querySelector('small').textContent = p.line;
+    b.querySelector('.chips').replaceChildren(...p.tech.slice(0, 3).map((t) => Object.assign(document.createElement('i'), { textContent: t })));
     b.addEventListener('click', () => openProject(p));
     cards.append(b);
   }
@@ -1093,8 +1059,9 @@
     b.className = 'banner';
     b.type = 'button';
     b.tabIndex = -1;                       // the cards below are the keyboard route
-    b.textContent = p.name;
-    b.append(Object.assign(document.createElement('small'), { textContent: p.line }));
+    b.append(Object.assign(new Image(26, 26), { src: p.logo, alt: '' }),
+      Object.assign(document.createElement('span'), { textContent: p.name }));
+    b.lastChild.append(Object.assign(document.createElement('small'), { textContent: p.line }));
     b.addEventListener('click', () => openProject(p));
     flight.append(b);
     return b;
